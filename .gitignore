@@ -1,0 +1,29 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+*.egg-info/
+
+# Generated data and models (rebuilt from scripts + seeds)
+data/synthetic/*
+!data/synthetic/pv_fault_dataset.csv
+!data/synthetic/run_metadata.csv
+models/*
+!models/*.json
+!data/**/.gitkeep
+!models/.gitkeep
+
+# MATLAB / Simulink build artefacts
+slprj/
+*.slxc
+*.asv
+*.mex*
+*_grt_rtw/
+*_ert_rtw/
+codegen/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/settings.json

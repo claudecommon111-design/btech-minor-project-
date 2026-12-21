@@ -1,0 +1,5 @@
+model,features,cv_f1_macro,test_accuracy,test_f1_macro,episode_vote_accuracy
+Random Forest,raw_5 (5),0.715 ± 0.030,0.757,0.7558,0.86
+Random Forest,engineered (19),0.894 ± 0.034,0.8918,0.8914,0.93
+XGBoost,raw_5 (5),0.728 ± 0.032,0.7515,0.7509,0.81
+XGBoost,engineered (19),0.892 ± 0.032,0.8867,0.8859,0.93

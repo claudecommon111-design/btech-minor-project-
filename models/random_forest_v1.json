@@ -1,0 +1,39 @@
+{
+  "features": [
+    "voltage",
+    "current",
+    "power",
+    "irradiance",
+    "temperature",
+    "expected_power",
+    "power_ratio",
+    "v_ratio",
+    "i_ratio",
+    "i_per_g",
+    "power_ratio_roll_mean",
+    "power_ratio_roll_std",
+    "current_roll_std",
+    "voltage_roll_std",
+    "i_per_g_roll_std",
+    "dI_dt",
+    "dV_dt",
+    "dG_dt",
+    "G_roll_std"
+  ],
+  "classes": [
+    "normal",
+    "shading",
+    "loose_connection",
+    "degradation",
+    "sensor_fault"
+  ],
+  "data_sha256_16": "1d8ed7a76a9b961a",
+  "data_source": "simulated",
+  "params": {
+    "max_depth": 16,
+    "max_features": "sqrt",
+    "min_samples_leaf": 5
+  },
+  "test_accuracy": 0.89175,
+  "test_f1_macro": 0.8914277699783743
+}
