@@ -1,83 +1,438 @@
 # Solar PV MPPT Optimisation and Fault Detection
 
-B.Tech Electrical Engineering major project, DTU, AY 2026-27. Current phase: **software only**.
-All data in this phase is simulated (`source = simulated`); no hardware is required.
+B.Tech Electrical Engineering project, Delhi Technological University (DTU), AY 2026-27.
 
-## Technologies
+> **Data disclaimer.** This is the **software-only phase** of the project. Every dataset, plot and
+> score in this repository comes from **simulation** (each row is tagged `source = simulated`).
+> Nothing here was measured on a physical solar panel, and the classifier has **not** been validated
+> on real hardware. The scores are an upper bound for what to expect on real sensor data.
 
-Python 3.12 (NumPy, SciPy, Pandas, Matplotlib, scikit-learn, XGBoost, Joblib, Plotly, Streamlit, Jupyter, pytest), Git and GitHub.
-MATLAB/Simulink is postponed to a later sprint; `config/pv_params.json` and `matlab/` keep that path open.
+---
 
-## Installation (Linux Mint 22.x)
+## Contents
+
+1. [Project overview](#1-project-overview)
+2. [Phase 1: Requirements and architecture](#phase-1-requirements-and-architecture)
+3. [Phase 2: Development environment](#phase-2-development-environment)
+4. [Phase 3: PV module model (single-diode)](#phase-3-pv-module-model-single-diode)
+5. [Phase 4: Simulated fault dataset](#phase-4-simulated-fault-dataset)
+6. [Phase 5: Feature engineering](#phase-5-feature-engineering)
+7. [Phase 6: Training Random Forest and XGBoost](#phase-6-training-random-forest-and-xgboost)
+8. [Phase 7: Results](#phase-7-results)
+9. [Limitations](#limitations)
+10. [Roadmap: what comes next](#roadmap-what-comes-next)
+11. [How to run](#how-to-run)
+12. [Repository structure](#repository-structure)
+
+---
+
+## 1. Project overview
+
+A solar panel can lose output without the operator knowing why. Shading, a loose connector, ageing
+of the panel and a faulty sensor all show up as "less power than expected", but each needs a
+different fix. Looking at voltage and current alone is not enough to tell them apart.
+
+This project has two goals:
+
+1. **MPPT optimisation:** compare Perturb & Observe, Incremental Conductance and an ANN-based
+   maximum power point tracker (later phases, MATLAB/Simulink).
+2. **Fault detection (done in this repository):** a machine learning system that reads the panel's
+   operating data and classifies its condition into five classes:
+
+| Class | Name | What happens physically |
+| --- | --- | --- |
+| 0 | Normal | Healthy panel at its maximum power point |
+| 1 | Shading | Part of the panel receives less light (tree, building, dirt) |
+| 2 | Loose connection | Extra contact resistance and intermittent contact at a connector |
+| 3 | Degradation | Long-term ageing: browning, micro-cracks, potential-induced degradation |
+| 4 | Sensor fault | Panel is healthy, but a voltage, current, irradiance or temperature sensor is wrong |
+
+**Status**
+
+| Phase | Work | Status |
+| --- | --- | --- |
+| 1 | Requirements and architecture | Done |
+| 2 | Development environment and repository | Done |
+| 3 | Single-diode PV model, I-V and P-V curves, MPP | Done, tested |
+| 4 | Simulated five-class fault dataset (48,000 rows) | Done, tested |
+| 5 | Feature engineering (19 input features) | Done, tested |
+| 6 | Random Forest and XGBoost training with tuning | Done, tested |
+| 7 | Evaluation: accuracy, F1, confusion matrices, feature importance | Done |
+| - | P&O / Incremental Conductance / ANN MPPT, boost converter, Streamlit dashboard | Pending |
+
+---
+
+## Phase 1: Requirements and architecture
+
+**Scope of this phase:** software only. No ESP32, sensors (INA219, BH1750, DHT22), MQTT or physical
+tests. The data format includes a `source` column so that real measurements can later be added
+with the same schema (`source = measured`) and compared with the simulation.
+
+**Data flow**
+
+```
+config/pv_params.json  ──►  Single-diode PV model  ──►  MPP lookup table (G, Tc)
+                                                            │
+weather scenarios (G, Ta)  ──►  healthy operating point  ◄──┘
+                                       │
+                          fault model (5 classes) + sensor noise
+                                       │
+                         data/synthetic/pv_fault_dataset.csv
+                                       │
+                     feature engineering (19 features, causal)
+                                       │
+          episode-grouped split  ──►  Random Forest / XGBoost  ──►  metrics, figures, models
+```
+
+Each layer is a separate Python module with its own tests, connected only through documented CSV
+and JSON files (`docs/interfaces.md`).
+
+---
+
+## Phase 2: Development environment
+
+| Tool | Use |
+| --- | --- |
+| Python 3.11+ | All code |
+| NumPy, SciPy, Pandas | Numerical model, root finding, data handling |
+| scikit-learn, XGBoost, Joblib | Classifiers, tuning, model files |
+| Matplotlib | Report figures |
+| pytest | 51 automated tests |
+| Jupyter / Google Colab | Notebook walkthrough |
+| MATLAB/Simulink | Later phases (MPPT and converter); `matlab/` and `config/pv_params.json` are ready for it |
+
+No cloud services, databases or containers are needed. Everything runs offline on a laptop.
+
+---
+
+## Phase 3: PV module model (single-diode)
+
+The panel is modelled with the standard **single-diode equivalent circuit**: a photocurrent source,
+a diode, a series resistance Rs and a shunt resistance Rsh:
+
+```
+I = Iph − I0 · [exp((V + I·Rs) / a) − 1] − (V + I·Rs) / Rsh,     a = n · Ns · k · T / q
+```
+
+The equation is implicit in I, so it is solved with Newton-Raphson (with a Brent fallback). The five
+parameters are extracted from datasheet values (Isc, Voc, Imp, Vmp and the MPP condition dP/dV = 0).
+Full derivation: [`docs/stage2_pv_model.md`](docs/stage2_pv_model.md).
+
+**Module used:** generic 20 W, 36-cell panel (placeholder datasheet values in `config/pv_params.json`,
+to be replaced with the real panel's datasheet).
+
+| Extracted parameter | Value |
+| --- | --- |
+| Photocurrent Iph (STC) | 1.231 A |
+| Diode saturation current I0 (STC) | 1.85 × 10⁻⁸ A |
+| Ideality factor n | 1.3 (assumed) |
+| Series resistance Rs | 0.220 Ω |
+| Shunt resistance Rsh | 374 Ω |
+
+**Model check at 25 °C cell temperature** (from `reports/metrics/stage2_pv_characteristics.csv`):
+
+| Irradiance (W/m²) | Isc (A) | Voc (V) | Vmp (V) | Imp (A) | Pmp (W) | Fill factor |
+| --- | --- | --- | --- | --- | --- | --- |
+| 200 | 0.246 | 19.44 | 15.97 | 0.192 | 3.07 | 0.642 |
+| 600 | 0.738 | 20.95 | 17.45 | 0.650 | 11.33 | 0.733 |
+| 1000 | 1.230 | 21.60 | 18.00 | 1.110 | 19.98 | 0.752 |
+
+At 1000 W/m² the model reproduces the datasheet point (18.0 V, 1.11 A, 20 W). Raising the cell
+temperature from 25 °C to 45 °C lowers Pmp at 1000 W/m² from 19.98 W to 18.42 W (−7.8 %), as
+expected from the negative voltage temperature coefficient.
+
+| I-V and P-V vs irradiance | I-V and P-V vs temperature |
+| --- | --- |
+| ![](reports/figures/stage2_iv_pv_vs_irradiance.png) | ![](reports/figures/stage2_iv_pv_vs_temperature.png) |
+
+---
+
+## Phase 4: Simulated fault dataset
+
+### Where the data comes from
+
+No public dataset has labelled examples of all five of these faults together with voltage,
+current, irradiance and temperature. The data is therefore **generated** by the code in
+`python/pvfd/datagen/`, from the Phase 3 PV model plus a physical model of each fault.
+Full fault equations and assumptions: [`docs/fault_models.md`](docs/fault_models.md).
+
+### How one sample is built
+
+1. **Weather:** an irradiance profile (clear sky, passing clouds or morning ramp) and an ambient
+   temperature of 18 to 42 °C (Delhi-like range).
+2. **Cell temperature:** NOCT model, Tc = Ta + (NOCT − 20) / 800 · G.
+3. **Healthy operating point:** the maximum power point of the single-diode model at (G, Tc),
+   assuming the MPPT tracks it.
+4. **System factor** per episode, 0.95 to 1.03, for soiling, mismatch and MPPT losses, so that
+   "normal" is never a perfect match to the model.
+5. **Fault model** of the class (table below).
+6. **Sensor noise:** 1 % on voltage, current and irradiance, 0.3 °C on temperature.
+7. **Expected power** is computed from the **measured** irradiance and temperature only, as a real
+   monitoring system would have to.
+
+| Class | Fault model | Median P / P_expected |
+| --- | --- | --- |
+| Normal | Healthy MPP × system factor | 0.99 |
+| Shading | Shaded cells receive (1 − k)·G, k = 0.2 to 0.8. With 2 bypass diodes the panel is either current-limited (I falls) or one substring is bypassed (V halves). The irradiance sensor is not shaded. | 0.51 |
+| Loose connection | Contact resistance (2 to 8 % of Vmp/Imp) drops the voltage by I·R; on 5 to 15 % of minutes the contact opens partly (current falls to 20 to 70 %) | 0.95 |
+| Degradation | Steady current loss of 5 to 20 % and voltage loss of 1 to 4 % | 0.85 |
+| Sensor fault | Panel healthy; one of: irradiance sensor frozen, irradiance gain error (×0.55 to 0.75 or ×1.3 to 1.6), temperature offset (±15 to 30 °C), current-sensor spikes | 1.00 (but erratic) |
+
+### Dataset summary
+
+| Property | Value |
+| --- | --- |
+| File | [`data/synthetic/pv_fault_dataset.csv`](data/synthetic/pv_fault_dataset.csv) |
+| Rows | 48,000 |
+| Episodes | 400 (each 2 hours, 1 sample per minute = 120 rows) |
+| Class balance | 80 episodes = 9,600 rows per class (balanced) |
+| Weather mix | 136 clear, 135 ramp, 129 cloudy episodes |
+| Irradiance range | 146 to 1,416 W/m² (measured, including sensor faults) |
+| Random seed | 42 (fully reproducible) |
+| Fault parameters | [`data/synthetic/run_metadata.csv`](data/synthetic/run_metadata.csv), analysis only, never used as inputs |
+
+### Columns
+
+| Column | Unit | Meaning |
+| --- | --- | --- |
+| `episode` | - | Episode id (2-hour window) |
+| `timestamp` | - | Date and time of the sample |
+| `voltage` | V | Measured panel voltage |
+| `current` | A | Measured panel current |
+| `power` | W | voltage × current |
+| `irradiance` | W/m² | Measured irradiance (pyranometer) |
+| `temperature` | °C | Measured ambient temperature |
+| `expected_voltage` | V | Healthy-model Vmp at the measured G and estimated Tc |
+| `expected_current` | A | Healthy-model Imp at the measured G and estimated Tc |
+| `expected_power` | W | expected_voltage × expected_current |
+| `power_ratio` | - | power / expected_power |
+| `fault_class` | 0 to 4 | Label (target) |
+| `fault_name` | - | Label as text |
+| `source` | - | Always `simulated` in this phase |
+
+---
+
+## Phase 5: Feature engineering
+
+Raw readings change with the weather, so on their own they cannot say whether the panel is
+producing what it *should*. The features below compare the panel with the healthy model and
+describe how steady the signals are. All rolling features look only at the **past 10 minutes of the
+same episode**, so the classifier could run live.
+
+Notation: V, I, G, Ta = measured values; Vmp_exp, Imp_exp, P_exp = healthy-model values at the
+measured G and Ta. "Rank" is the Random Forest importance rank (1 = most important).
+
+### Raw measurements (5)
+
+| # | Feature | Formula | Electrical meaning | Helps detect | Rank |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `voltage` | V | Operating voltage set by the MPPT | Shading with a bypassed substring | 9 |
+| 2 | `current` | I | Operating current, roughly proportional to G | Shading, degradation | 14 |
+| 3 | `power` | V · I | Delivered power | Weak alone (depends on weather) | 11 |
+| 4 | `irradiance` | G | Sunlight measured by the sensor | Weak alone; reference for other features | 15 |
+| 5 | `temperature` | Ta | Ambient temperature; higher Tc lowers Vmp (about −0.33 %/K) | Temperature-sensor offset | 10 |
+
+### Engineered features (14)
+
+| # | Feature | Formula | Electrical meaning | Helps detect | Rank |
+| --- | --- | --- | --- | --- | --- |
+| 6 | `expected_power` | Vmp_exp · Imp_exp | What a healthy panel would deliver now | Reference for the ratios | 16 |
+| 7 | `power_ratio` | P / P_exp | Performance ratio: ~1 healthy, ~0.5 to 0.9 shading, ~0.85 degradation, >1 or erratic sensor fault | Healthy vs faulty, size of loss | 2 |
+| 8 | `v_ratio` | V / Vmp_exp | Voltage deficit: bypassed substring (~0.5) or series resistance (0.92 to 0.98) | Shading (bypass), loose connection | 3 |
+| 9 | `i_ratio` | I / Imp_exp | Current deficit: less light on cells or lost photocurrent; >1 if the irradiance sensor reads low | Shading, degradation, sensor gain error | 4 |
+| 10 | `i_per_g` | I / (G/1000) | Current per kW/m². Isc is linear in G, so this is flat for a healthy panel | Irradiance-sensor faults vs real loss | 5 |
+| 11 | `power_ratio_roll_mean` | 10-min mean of P/P_exp | Persistent loss with noise averaged out | Degradation vs normal | **1** |
+| 12 | `power_ratio_roll_std` | 10-min std of P/P_exp | Stability of performance | Intermittent faults (loose contact, spikes) | 7 |
+| 13 | `current_roll_std` | 10-min std of I | Current fluctuation | Loose connection, current spikes | 12 |
+| 14 | `voltage_roll_std` | 10-min std of V | Voltage jumps toward Voc when a contact opens | Loose connection | 6 |
+| 15 | `i_per_g_roll_std` | 10-min std of I/G | Clouds move I and G together (flat); spikes or a frozen sensor do not | Sensor faults vs clouds | 8 |
+| 16 | `G_roll_std` | 10-min std of G | Irradiance variability; exactly 0 for a frozen sensor | Frozen irradiance sensor | 13 |
+| 17 | `dI_dt` | I(t) − I(t−1) | Sudden current steps (clouds take minutes, contact dips are instant) | Loose connection, spikes | 18 |
+| 18 | `dV_dt` | V(t) − V(t−1) | Sudden voltage steps | Loose connection | 17 |
+| 19 | `dG_dt` | G(t) − G(t−1) | Exactly 0 for a frozen sensor | Frozen irradiance sensor | 19 |
+
+**Never used as inputs** (would leak the answer): `episode`, `timestamp`, `fault_class`,
+`fault_name`, `source`, and everything in `run_metadata.csv` (weather type, fault severity).
+
+![Feature importance](reports/figures/fault_feature_importance.png)
+
+---
+
+## Phase 6: Training Random Forest and XGBoost
+
+### Train / test split (preventing data leakage)
+
+The 120 rows of one episode share the same weather and fault severity, and their rolling windows
+overlap. A random row split would put near-identical rows in both training and test sets and
+inflate the score. The split is therefore done **by episode**:
+
+| Set | Episodes | Rows | Per class |
+| --- | --- | --- | --- |
+| Training (+ cross-validation) | 300 | 36,000 | 60 episodes |
+| Test (held out, never seen in training or tuning) | 100 | 12,000 | 20 episodes = 2,400 rows |
+
+Method: `StratifiedGroupKFold` (stratified by class, grouped by episode), one of 4 folds held out.
+
+### Hyperparameter tuning
+
+Grid search with **episode-grouped 5-fold cross-validation** on the training set only, scored by
+macro F1.
+
+| Model | Grid searched | Best setting |
+| --- | --- | --- |
+| Random Forest (300 trees) | max_depth {None, 16}, min_samples_leaf {1, 5}, max_features {sqrt, 0.5} | max_depth 16, min_samples_leaf 5, max_features sqrt |
+| XGBoost (subsample 0.9, colsample 0.9) | max_depth {4, 6}, learning_rate {0.05, 0.15}, n_estimators {200, 400} | max_depth 4, learning_rate 0.05, n_estimators 200 |
+
+### Two experiments per model
+
+1. **Baseline:** only the 5 raw readings (V, I, P, G, Ta), default hyperparameters.
+2. **Engineered:** all 19 features, tuned hyperparameters.
+
+---
+
+## Phase 7: Results
+
+All scores are on the 100 held-out test episodes (12,000 rows) of **simulated** data.
+
+### 7.1 Accuracy before and after feature engineering
+
+| Model | Features | CV macro F1 | Test accuracy | Test macro F1 | Episode accuracy* |
+| --- | --- | --- | --- | --- | --- |
+| Random Forest | 5 raw | 0.715 ± 0.030 | 75.7 % | 0.756 | 86 % |
+| Random Forest | 19 (raw + engineered) | 0.894 ± 0.034 | **89.2 %** | **0.891** | **93 %** |
+| XGBoost | 5 raw | 0.728 ± 0.032 | 75.2 % | 0.751 | 81 % |
+| XGBoost | 19 (raw + engineered) | 0.892 ± 0.032 | **88.7 %** | **0.886** | **93 %** |
+
+\* Episode accuracy: majority vote of the 120 one-minute predictions in each 2-hour test episode,
+which is how an alarm would be raised in practice. Chance level for 5 balanced classes is 20 %.
+
+**Effect of feature engineering:** test accuracy rises by **+13.5 points** for Random Forest
+(75.7 → 89.2 %) and **+13.5 points** for XGBoost (75.2 → 88.7 %). The two algorithms end within
+0.5 points of each other, so the features matter more than the choice of algorithm.
+
+The cross-validation score (0.894) is close to the test score (0.891), which shows that tuning did
+not overfit.
+
+### 7.2 Per-class results (19 features, test rows)
+
+| Class | RF precision | RF recall | RF F1 | XGB precision | XGB recall | XGB F1 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Normal | 0.825 | 0.980 | 0.896 | 0.835 | 0.977 | 0.900 |
+| Shading | 0.942 | 0.828 | 0.881 | 0.940 | 0.807 | 0.869 |
+| Loose connection | 0.911 | 0.909 | 0.910 | 0.907 | 0.914 | 0.911 |
+| Degradation | 0.992 | 0.964 | 0.978 | 0.989 | 0.979 | 0.984 |
+| Sensor fault | 0.808 | 0.778 | 0.793 | 0.777 | 0.756 | 0.766 |
+| **Macro average** | 0.895 | 0.892 | **0.891** | 0.890 | 0.887 | **0.886** |
+
+Precision = share of the alarms for a class that were correct. Recall = share of the real cases
+of that class that were found.
+
+### 7.3 Confusion matrices (rows = true class, columns = predicted)
+
+**Random Forest**
+
+| True \ Predicted | Normal | Shading | Loose | Degradation | Sensor |
+| --- | --- | --- | --- | --- | --- |
+| **Normal** | **2352** | 0 | 42 | 1 | 5 |
+| **Shading** | 0 | **1987** | 0 | 1 | 412 |
+| **Loose connection** | 172 | 3 | **2182** | 16 | 27 |
+| **Degradation** | 19 | 0 | 68 | **2313** | 0 |
+| **Sensor fault** | 309 | 120 | 103 | 1 | **1867** |
+
+**XGBoost**
+
+| True \ Predicted | Normal | Shading | Loose | Degradation | Sensor |
+| --- | --- | --- | --- | --- | --- |
+| **Normal** | **2345** | 0 | 41 | 6 | 8 |
+| **Shading** | 0 | **1938** | 0 | 2 | 460 |
+| **Loose connection** | 138 | 3 | **2194** | 16 | 49 |
+| **Degradation** | 7 | 0 | 39 | **2349** | 5 |
+| **Sensor fault** | 320 | 120 | 145 | 1 | **1814** |
+
+| Random Forest | XGBoost |
+| --- | --- |
+| ![](reports/figures/fault_cm_random_forest.png) | ![](reports/figures/fault_cm_xgboost.png) |
+
+### 7.4 Error analysis
+
+Checked by joining the test predictions with the fault settings in `run_metadata.csv`:
+
+1. **Shading → sensor fault (412 rows, 17 %).** All of these are *light* shading (k ≈ 0.3), where
+   the current falls but the voltage does not. An irradiance sensor that reads too high produces the
+   same pattern. Heavy shading, where the bypass diode switches on and the voltage halves, is
+   recognised 100 % of the time.
+2. **Sensor fault → normal (309 rows, 13 %).** 306 come from current-sensor *spike* episodes. Spikes
+   affect only 5 to 15 % of minutes; the minutes in between are genuinely normal readings. The
+   episode vote recovers most of them (16 of 20 sensor-fault episodes correct).
+3. **Loose connection → normal (172 rows, 7 %).** Between intermittent dips, a lightly loose
+   contact looks healthy.
+4. **Degradation** is almost never confused (F1 0.98): it is a steady, smooth power deficit.
+
+More detail: [`docs/metrics_and_features.md`](docs/metrics_and_features.md) and
+[`reports/metrics/fault_classification_report.md`](reports/metrics/fault_classification_report.md).
+
+---
+
+## Limitations
+
+- **Simulated data only.** Real panels have effects that are not modelled: partial soiling,
+  irradiance-sensor time lag, ADC quantisation, combined faults and gradual fault onset. Expect lower
+  scores on real data.
+- **Fault severities** are drawn from fixed ranges (`docs/fault_models.md`). Very mild faults (under
+  5 % loss) are harder than this dataset suggests.
+- **One fault per episode**, constant for 2 hours; no fault start or end inside an episode.
+- **MPPT assumed ideal** for the fault dataset; real P&O oscillation is not included yet.
+- **Placeholder module:** generic 20 W panel values until the real panel's datasheet is used.
+
+## Roadmap: what comes next
+
+| Next phase | Work |
+| --- | --- |
+| MPPT | P&O and Incremental Conductance in Python, then MATLAB/Simulink with a boost converter |
+| ANN MPPT | Train an ANN to predict Vmp from (G, T); compare with P&O and INC |
+| Dashboard | Streamlit + Plotly: I-V/P-V curves, MPPT comparison, live fault prediction |
+| Hardware (later) | ESP32 + INA219/BH1750/DHT22 data in the same CSV schema with `source = measured`, to test the simulated-data models on real readings |
+
+---
+
+## How to run
 
 ```bash
-sudo apt update
-sudo apt install -y python3-venv python3-pip git
-cd ~/solar-pv-mppt-fault-detection
+git clone https://github.com/claudecommon111-design/btech-minor-project-.git
+cd btech-minor-project-
 python3 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 pip install -e .
-pip freeze > requirements-lock.txt
+
+pytest                                       # 51 tests
+python scripts/run_stage2.py                 # Phase 3: PV model curves and table
+python -m pvfd.datagen.generate_dataset      # Phase 4: regenerate the dataset (seed 42)
+python scripts/run_fault_classification.py   # Phases 6-7: train, tune, evaluate (~8 min on 4 cores)
+python scripts/run_fault_classification.py --no-tune   # faster, default hyperparameters
 ```
 
-## Running
+**Google Colab:** open [`notebooks/fault_classification.ipynb`](notebooks/fault_classification.ipynb)
+in Colab and choose Runtime > Run all. The first cell clones this repository and installs it.
 
-```bash
-source .venv/bin/activate
-python scripts/check_env.py                  # environment check
-pytest                                       # all tests (51)
-python scripts/run_stage2.py                 # PV model: I-V / P-V curves, MPP
-python -m pvfd.datagen.generate_dataset      # regenerate the fault dataset (seed 42)
-python scripts/run_fault_classification.py   # train + evaluate RF and XGBoost (~8 min on 4 cores)
-```
+Trained model files (`models/*.joblib`) are not committed because the Random Forest file is 35 MB;
+the training script rebuilds them. Their settings and scores are in `models/*.json`.
 
-Notebook version (also runs in Google Colab): `notebooks/fault_classification.ipynb`.
-
-## Development status (Sprint 1)
-
-| Stage | Module | Status |
-| --- | --- | --- |
-| 1 | Environment and repository setup | Done |
-| 2 | Single-diode PV model, I-V and P-V curves, MPP | Done: `python scripts/run_stage2.py`, see `docs/stage2_pv_model.md` |
-| 3 | P&O and Incremental Conductance (numerical operating-point simulation, not a converter simulation) | Pending |
-| 4 | Synthetic five-class fault dataset | Done: `data/synthetic/pv_fault_dataset.csv`, models in `docs/fault_models.md` |
-| 5 | Random Forest and XGBoost fault classifiers | Done: `scripts/run_fault_classification.py`, results in `reports/metrics/fault_classification_report.md` |
-| 6 | Basic Streamlit dashboard | Pending |
-
-Later sprints: MATLAB/Simulink PV and boost converter models, ANN MPPT, hardware.
-
-## Fault classification results (simulated data)
-
-48,000 rows = 400 two-hour episodes (80 per class) at 1 sample/minute, generated from the single-diode
-model with the fault models in `docs/fault_models.md`. 100 whole episodes (12,000 rows) are held out for
-testing; hyperparameters are tuned with episode-grouped 5-fold cross-validation on the other 300.
-
-| Model | Features | CV macro F1 | Test accuracy | Test macro F1 | Episode accuracy (majority vote) |
-| --- | --- | --- | --- | --- | --- |
-| Random Forest | 5 raw (V, I, P, G, T) | 0.715 ± 0.030 | 0.757 | 0.756 | 0.86 |
-| Random Forest | 19 engineered | 0.894 ± 0.034 | 0.892 | 0.891 | 0.93 |
-| XGBoost | 5 raw | 0.728 ± 0.032 | 0.752 | 0.751 | 0.81 |
-| XGBoost | 19 engineered | 0.892 ± 0.032 | 0.887 | 0.886 | 0.93 |
-
-What to present and all 19 features explained: `docs/metrics_and_features.md`.
-Per-class metrics and confusion matrices: `reports/metrics/fault_classification_report.md`,
-`reports/figures/fault_cm_*.png`. **These results are on simulated data and are not a validation on
-physical PV hardware.**
-
-## Software architecture
+## Repository structure
 
 ```
-config/pv_params.json          shared PV parameters (Python now, MATLAB later)
-python/pvfd/pv/                single-diode model, parameters, MPP
-python/pvfd/mppt/              P&O and Incremental Conductance
-python/pvfd/datagen/           weather scenarios and five-class fault dataset generator
-python/pvfd/ml/                feature engineering, grouped training/tuning, evaluation
-notebooks/                     Colab-ready walkthrough of the classifier
-data/                          scenarios, synthetic (generated, not committed), sample
-reports/figures, reports/metrics   saved plots and metrics
-tests/                         pytest suite
-scripts/                       environment check and stage runners
-dashboard/                     Streamlit app (Stage 6)
+config/pv_params.json              PV module and converter parameters (shared with MATLAB)
+python/pvfd/pv/                    single-diode model, parameter extraction, MPP search
+python/pvfd/datagen/               weather scenarios, fault models, dataset generator
+python/pvfd/ml/                    feature engineering, grouped training/tuning, evaluation
+python/pvfd/mppt/                  P&O and INC (next phase)
+scripts/                           run_stage2.py, run_fault_classification.py, check_env.py
+notebooks/                         Colab-ready classifier walkthrough
+data/synthetic/                    pv_fault_dataset.csv, run_metadata.csv
+reports/figures/                   I-V/P-V curves, confusion matrices, feature importance
+reports/metrics/                   JSON/CSV/Markdown results
+models/                            model metadata (*.json); *.joblib rebuilt by the script
+docs/                              PV model, fault models, metrics and features, interfaces, assumptions
+tests/                             pytest suite (51 tests)
+matlab/                            MATLAB/Simulink work (next phases)
 ```
