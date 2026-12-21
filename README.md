@@ -11,6 +11,9 @@ faulty sensor**. The training data is generated from a single-diode PV model wit
 > Nothing here was measured on a physical solar panel, and the classifier has **not** been validated
 > on real hardware. The scores are an upper bound for what to expect on real sensor data.
 
+**Full project report (61 pages, DTU format):** [PDF](docs/report/project_report.pdf) ·
+[Word](docs/report/project_report.docx)
+
 ---
 
 ## Contents
@@ -84,6 +87,8 @@ weather scenarios (G, Ta)  ──►  healthy operating point  ◄──┘
           episode-grouped split  ──►  Random Forest / XGBoost  ──►  metrics, figures, models
 ```
 
+![System architecture](reports/figures/report/system_architecture.png)
+
 Each layer is a separate Python module with its own tests, connected only through documented CSV
 and JSON files (`docs/interfaces.md`).
 
@@ -112,6 +117,10 @@ a diode, a series resistance Rs and a shunt resistance Rsh:
 ```
 I = Iph − I0 · [exp((V + I·Rs) / a) − 1] − (V + I·Rs) / Rsh,     a = n · Ns · k · T / q
 ```
+
+| Single-diode equivalent circuit | 36-cell module with two bypass diodes |
+| --- | --- |
+| ![](reports/figures/report/circuit_single_diode.png) | ![](reports/figures/report/circuit_bypass.png) |
 
 The equation is implicit in I, so it is solved with Newton-Raphson (with a Brent fallback). The five
 parameters are extracted from datasheet values (Isc, Voc, Imp, Vmp and the MPP condition dP/dV = 0).
@@ -176,6 +185,13 @@ Full fault equations and assumptions: [`docs/fault_models.md`](docs/fault_models
 | Loose connection | Contact resistance (2 to 8 % of Vmp/Imp) drops the voltage by I·R; on 5 to 15 % of minutes the contact opens partly (current falls to 20 to 70 %) | 0.95 |
 | Degradation | Steady current loss of 5 to 20 % and voltage loss of 1 to 4 % | 0.85 |
 | Sensor fault | Panel healthy; one of: irradiance sensor frozen, irradiance gain error (×0.55 to 0.75 or ×1.3 to 1.6), temperature offset (±15 to 30 °C), current-sensor spikes | 1.00 (but erratic) |
+
+![Simulated I-V and P-V curves under each fault](reports/figures/report/fault_iv_curves.png)
+
+*Simulated I-V and P-V curves at 800 W/m², 45 °C: normal, shading (two peaks from the bypass diode),
+loose connection (series contact resistance) and degradation.*
+
+![One example episode per class](reports/figures/report/episodes_examples.png)
 
 ### Dataset summary
 
@@ -389,7 +405,9 @@ More detail: [`docs/metrics_and_features.md`](docs/metrics_and_features.md) and
 | --- | --- |
 | Harder data | Combined faults, fault onset inside an episode, milder severities, soiling |
 | Dashboard | Streamlit + Plotly: I-V/P-V curves, dataset explorer, live fault prediction |
-| Hardware (later) | ESP32 + INA219/BH1750/DHT22 data in the same CSV schema with `source = measured`, to test the simulated-data models on real readings |
+| Hardware (later) | ESP32 + INA219/BH1750/DHT22 data in the same CSV schema with `source = measured`, to test the simulated-data models on real readings (proposed set-up below, not built yet) |
+
+![Proposed measurement set-up](reports/figures/report/iot_setup.png)
 
 ---
 
@@ -430,5 +448,6 @@ reports/figures/                   I-V/P-V curves, confusion matrices, feature i
 reports/metrics/                   JSON/CSV/Markdown results
 models/                            model metadata (*.json); *.joblib rebuilt by the script
 docs/                              PV model, fault models, metrics and features, interfaces, assumptions
+docs/report/                       full project report (PDF and Word)
 tests/                             pytest suite (49 tests)
 ```
