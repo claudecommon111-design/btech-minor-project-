@@ -61,6 +61,7 @@ testing; hyperparameters are tuned with episode-grouped 5-fold cross-validation 
 | XGBoost | 5 raw | 0.728 ± 0.032 | 0.752 | 0.751 | 0.81 |
 | XGBoost | 19 engineered | 0.892 ± 0.032 | 0.887 | 0.886 | 0.93 |
 
+What to present and all 19 features explained: `docs/metrics_and_features.md`.
 Per-class metrics and confusion matrices: `reports/metrics/fault_classification_report.md`,
 `reports/figures/fault_cm_*.png`. **These results are on simulated data and are not a validation on
 physical PV hardware.**
