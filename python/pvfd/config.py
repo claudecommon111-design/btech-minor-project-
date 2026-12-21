@@ -1,7 +1,7 @@
 """Load the shared PV parameter file (config/pv_params.json).
 
-This is the only place Python reads PV parameters from, so MATLAB and Python
-always use the same numbers.
+This is the only place the code reads PV parameters from, so the PV model and
+the dataset generator always use the same numbers.
 """
 from __future__ import annotations
 

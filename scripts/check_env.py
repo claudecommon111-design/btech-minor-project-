@@ -19,8 +19,7 @@ REQUIRED = {
     "sklearn": "scikit-learn", "xgboost": "xgboost", "joblib": "joblib",
     "plotly": "plotly", "streamlit": "streamlit", "notebook": "jupyter", "pytest": "pytest",
 }
-PROJECT_MODULES = ["pvfd.config", "pvfd.pv.single_diode", "pvfd.mppt.perturb_observe",
-                   "pvfd.datagen.generate_dataset", "pvfd.ml.train"]
+PROJECT_MODULES = ["pvfd.config", "pvfd.pv.single_diode", "pvfd.datagen.generate_dataset", "pvfd.ml.train"]
 
 
 def main() -> int:

@@ -1,6 +1,10 @@
-# Solar PV MPPT Optimisation and Fault Detection
+# Machine-Learning Fault Detection and Classification for Solar PV Modules
 
 B.Tech Electrical Engineering project, Delhi Technological University (DTU), AY 2026-27.
+
+A Random Forest and an XGBoost classifier read a PV module's voltage, current, irradiance and
+temperature and decide whether the module is **normal, shaded, loosely connected, degraded, or has a
+faulty sensor**. The training data is generated from a single-diode PV model with physical fault models.
 
 > **Data disclaimer.** This is the **software-only phase** of the project. Every dataset, plot and
 > score in this repository comes from **simulation** (each row is tagged `source = simulated`).
@@ -32,12 +36,8 @@ A solar panel can lose output without the operator knowing why. Shading, a loose
 of the panel and a faulty sensor all show up as "less power than expected", but each needs a
 different fix. Looking at voltage and current alone is not enough to tell them apart.
 
-This project has two goals:
-
-1. **MPPT optimisation:** compare Perturb & Observe, Incremental Conductance and an ANN-based
-   maximum power point tracker (later phases, MATLAB/Simulink).
-2. **Fault detection (done in this repository):** a machine learning system that reads the panel's
-   operating data and classifies its condition into five classes:
+**Goal:** a machine-learning system that reads the panel's operating data and classifies its
+condition into five classes:
 
 | Class | Name | What happens physically |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ This project has two goals:
 | 5 | Feature engineering (19 input features) | Done, tested |
 | 6 | Random Forest and XGBoost training with tuning | Done, tested |
 | 7 | Evaluation: accuracy, F1, confusion matrices, feature importance | Done |
-| - | P&O / Incremental Conductance / ANN MPPT, boost converter, Streamlit dashboard | Pending |
+| - | Streamlit monitoring dashboard; validation on measured data | Planned |
 
 ---
 
@@ -97,9 +97,8 @@ and JSON files (`docs/interfaces.md`).
 | NumPy, SciPy, Pandas | Numerical model, root finding, data handling |
 | scikit-learn, XGBoost, Joblib | Classifiers, tuning, model files |
 | Matplotlib | Report figures |
-| pytest | 51 automated tests |
+| pytest | 49 automated tests |
 | Jupyter / Google Colab | Notebook walkthrough |
-| MATLAB/Simulink | Later phases (MPPT and converter); `matlab/` and `config/pv_params.json` are ready for it |
 
 No cloud services, databases or containers are needed. Everything runs offline on a laptop.
 
@@ -162,8 +161,8 @@ Full fault equations and assumptions: [`docs/fault_models.md`](docs/fault_models
    temperature of 18 to 42 °C (Delhi-like range).
 2. **Cell temperature:** NOCT model, Tc = Ta + (NOCT − 20) / 800 · G.
 3. **Healthy operating point:** the maximum power point of the single-diode model at (G, Tc),
-   assuming the MPPT tracks it.
-4. **System factor** per episode, 0.95 to 1.03, for soiling, mismatch and MPPT losses, so that
+   assuming the charge controller holds the panel there.
+4. **System factor** per episode, 0.95 to 1.03, for soiling, mismatch and tracking losses, so that
    "normal" is never a perfect match to the model.
 5. **Fault model** of the class (table below).
 6. **Sensor noise:** 1 % on voltage, current and irradiance, 0.3 °C on temperature.
@@ -226,7 +225,7 @@ measured G and Ta. "Rank" is the Random Forest importance rank (1 = most importa
 
 | # | Feature | Formula | Electrical meaning | Helps detect | Rank |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `voltage` | V | Operating voltage set by the MPPT | Shading with a bypassed substring | 9 |
+| 1 | `voltage` | V | Operating voltage held by the charge controller | Shading with a bypassed substring | 9 |
 | 2 | `current` | I | Operating current, roughly proportional to G | Shading, degradation | 14 |
 | 3 | `power` | V · I | Delivered power | Weak alone (depends on weather) | 11 |
 | 4 | `irradiance` | G | Sunlight measured by the sensor | Weak alone; reference for other features | 15 |
@@ -381,16 +380,15 @@ More detail: [`docs/metrics_and_features.md`](docs/metrics_and_features.md) and
 - **Fault severities** are drawn from fixed ranges (`docs/fault_models.md`). Very mild faults (under
   5 % loss) are harder than this dataset suggests.
 - **One fault per episode**, constant for 2 hours; no fault start or end inside an episode.
-- **MPPT assumed ideal** for the fault dataset; real P&O oscillation is not included yet.
+- **Ideal MPP operation assumed:** tracking oscillation around the MPP is not included.
 - **Placeholder module:** generic 20 W panel values until the real panel's datasheet is used.
 
 ## Roadmap: what comes next
 
 | Next phase | Work |
 | --- | --- |
-| MPPT | P&O and Incremental Conductance in Python, then MATLAB/Simulink with a boost converter |
-| ANN MPPT | Train an ANN to predict Vmp from (G, T); compare with P&O and INC |
-| Dashboard | Streamlit + Plotly: I-V/P-V curves, MPPT comparison, live fault prediction |
+| Harder data | Combined faults, fault onset inside an episode, milder severities, soiling |
+| Dashboard | Streamlit + Plotly: I-V/P-V curves, dataset explorer, live fault prediction |
 | Hardware (later) | ESP32 + INA219/BH1750/DHT22 data in the same CSV schema with `source = measured`, to test the simulated-data models on real readings |
 
 ---
@@ -405,7 +403,7 @@ source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 pip install -e .
 
-pytest                                       # 51 tests
+pytest                                       # 49 tests
 python scripts/run_stage2.py                 # Phase 3: PV model curves and table
 python -m pvfd.datagen.generate_dataset      # Phase 4: regenerate the dataset (seed 42)
 python scripts/run_fault_classification.py   # Phases 6-7: train, tune, evaluate (~8 min on 4 cores)
@@ -421,11 +419,10 @@ the training script rebuilds them. Their settings and scores are in `models/*.js
 ## Repository structure
 
 ```
-config/pv_params.json              PV module and converter parameters (shared with MATLAB)
+config/pv_params.json              PV module datasheet parameters
 python/pvfd/pv/                    single-diode model, parameter extraction, MPP search
 python/pvfd/datagen/               weather scenarios, fault models, dataset generator
 python/pvfd/ml/                    feature engineering, grouped training/tuning, evaluation
-python/pvfd/mppt/                  P&O and INC (next phase)
 scripts/                           run_stage2.py, run_fault_classification.py, check_env.py
 notebooks/                         Colab-ready classifier walkthrough
 data/synthetic/                    pv_fault_dataset.csv, run_metadata.csv
@@ -433,6 +430,5 @@ reports/figures/                   I-V/P-V curves, confusion matrices, feature i
 reports/metrics/                   JSON/CSV/Markdown results
 models/                            model metadata (*.json); *.joblib rebuilt by the script
 docs/                              PV model, fault models, metrics and features, interfaces, assumptions
-tests/                             pytest suite (51 tests)
-matlab/                            MATLAB/Simulink work (next phases)
+tests/                             pytest suite (49 tests)
 ```

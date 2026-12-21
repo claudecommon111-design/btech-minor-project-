@@ -95,8 +95,9 @@ Numbers from `reports/metrics/stage2_pv_characteristics.csv`.
 - I_sc rises slightly (1.230 A to 1.242 A): a smaller band gap absorbs slightly more of the spectrum.
 - The voltage loss dominates, so P_mp falls about 0.39 %/K (19.98 W to 18.42 W).
 
-**MPPT consequence:** V_mp moves with both G and T (14.4 V to 18.0 V across the test grid), so a fixed
-operating voltage cannot stay at the MPP. This is why MPPT (Stage 3) is needed.
+**Consequence for fault detection:** V_mp and P_mp move with both G and T (V_mp from 14.4 V to 18.0 V
+across the test grid), so a raw voltage or power reading cannot say whether the panel is healthy. The
+fault classifier therefore compares measurements with the model's expected MPP at the measured G and T.
 
 ## 6. Validation (tests/test_pv_model.py)
 

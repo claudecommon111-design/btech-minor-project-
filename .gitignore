@@ -14,15 +14,6 @@ models/*
 !data/**/.gitkeep
 !models/.gitkeep
 
-# MATLAB / Simulink build artefacts
-slprj/
-*.slxc
-*.asv
-*.mex*
-*_grt_rtw/
-*_ert_rtw/
-codegen/
-
 # OS / editor
 .DS_Store
 Thumbs.db

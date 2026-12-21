@@ -5,10 +5,10 @@ Pipeline for one episode (120 samples, 1 per minute):
 1. Weather: true irradiance G and ambient temperature Ta (scenarios.py).
 2. Cell temperature from the NOCT model  Tc = Ta + (NOCT - 20)/800 * G.
 3. Healthy operating point = MPP of the Stage 2 single-diode model at (G, Tc),
-   i.e. we assume the MPPT tracks the true MPP. The MPP is read from a
+   i.e. we assume the charge controller holds the panel at its MPP. The MPP is read from a
    pre-computed (G, Tc) lookup table with bilinear interpolation.
 4. A per-episode "system factor" (0.95-1.03) multiplies the power of every
-   class, standing in for soiling, mismatch and MPPT inefficiency. Without it a
+   class, standing in for soiling, mismatch and tracking losses. Without it a
    normal panel would match the model perfectly, which no real panel does.
 5. The fault model for the episode's class is applied (see FAULT MODELS).
 6. Sensor noise: 1 % on V, I and G, 0.3 degC on Ta.
@@ -20,7 +20,7 @@ FAULT MODELS (all assumptions are logged in docs/fault_models.md)
 shading           Shaded cells receive (1-k) of G. With bypass diodes the module
                   either stays current-limited (I x (1-k), V ~ unchanged) or the
                   shaded substring is bypassed (V x (1 - 1/n_sub), I ~ healthy);
-                  the MPPT settles on whichever peak is higher. The irradiance
+                  the controller settles on whichever peak is higher. The irradiance
                   sensor is NOT shaded, so it still reads the full G.
 loose_connection  Extra series contact resistance R: terminal V drops by I*R.
                   Intermittent contact: on 5-15 % of samples the current

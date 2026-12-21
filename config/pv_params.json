@@ -1,6 +1,6 @@
 {
   "_schema_version": 1,
-  "_note": "Single source of truth for PV and converter parameters. MATLAB reads it with jsondecode(fileread(...)), Python with json.load. Units are in the key names.",
+  "_note": "Single source of truth for PV module parameters used by the single-diode model and the fault dataset generator. Units are in the key names.",
   "active_module": "generic_20w",
   "modules": {
     "generic_20w": {
@@ -16,7 +16,13 @@
       "noct_c": 45.0,
       "n_series_modules": 1,
       "n_parallel_strings": 1,
-      "fitted": {"_note": "Filled in Phase 3 by parameter extraction", "ideality_n": null, "r_s_ohm": null, "r_sh_ohm": null, "i_0_a": null}
+      "fitted": {
+        "_note": "Filled in Phase 3 by parameter extraction",
+        "ideality_n": null,
+        "r_s_ohm": null,
+        "r_sh_ohm": null,
+        "i_0_a": null
+      }
     },
     "cs6p_240p_x2": {
       "_source": "Et-torabi & Mesbahi 2022, Table 2 (validation case). Temperature coefficients are printed there as 0.0637 'A/K' and -0.3654 'V/K'; they look like %/K values and must be checked against the Canadian Solar datasheet in Phase 3.",
@@ -31,18 +37,24 @@
       "noct_c": null,
       "n_series_modules": 2,
       "n_parallel_strings": 1,
-      "fitted": {"ideality_n": null, "r_s_ohm": null, "r_sh_ohm": null, "i_0_a": null}
+      "fitted": {
+        "ideality_n": null,
+        "r_s_ohm": null,
+        "r_sh_ohm": null,
+        "i_0_a": null
+      }
     }
-  },
-  "converter": {
-    "_note": "generic_20w values are designed in Phase 4. paper_reference holds Et-torabi & Mesbahi 2022, Table 1.",
-    "design": {"l_h": null, "c_in_f": null, "c_out_f": null, "f_sw_hz": null, "r_load_ohm": null},
-    "paper_reference": {"l_h": 0.010, "c_in_f": 390e-6, "c_out_f": 470e-6, "f_sw_hz": 24000, "r_load_ohm": 40.0}
   },
   "test_conditions": {
     "stc_irradiance_wm2": 1000.0,
     "stc_temperature_c": 25.0,
-    "irradiance_range_wm2": [200.0, 1000.0],
-    "cell_temperature_range_c": [15.0, 65.0]
+    "irradiance_range_wm2": [
+      200.0,
+      1000.0
+    ],
+    "cell_temperature_range_c": [
+      15.0,
+      65.0
+    ]
   }
 }

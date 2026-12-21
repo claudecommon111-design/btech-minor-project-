@@ -103,7 +103,7 @@ Importance rank = position in Random Forest impurity importance (1 = most import
 
 | # | Feature | Formula | Electrical meaning | Helps separate | RF rank |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `voltage` | V (V) | Operating voltage set by the MPPT. Near Vmp for a healthy panel. | Shading with a bypassed substring (V halves) | 9 |
+| 1 | `voltage` | V (V) | Operating voltage held by the charge controller. Near Vmp for a healthy panel. | Shading with a bypassed substring (V halves) | 9 |
 | 2 | `current` | I (A) | Operating current, roughly proportional to G. | Shading, degradation (both lower I) | 14 |
 | 3 | `power` | P = V · I (W) | Delivered DC power. | Weak alone: depends on the weather | 11 |
 | 4 | `irradiance` | G (W/m²) | Plane-of-array sunlight measured by the sensor. | Weak alone; needed to compute expected values | 15 |

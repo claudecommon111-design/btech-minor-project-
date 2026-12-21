@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pvfd"
 version = "0.1.0"
-description = "Solar PV MPPT optimisation and fault detection (software-only phase)"
+description = "Machine-learning fault detection and classification for solar PV modules (simulated data)"
 requires-python = ">=3.11"
 
 [tool.setuptools.packages.find]
