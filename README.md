@@ -6,11 +6,6 @@ A Random Forest and an XGBoost classifier read a PV module's voltage, current, i
 temperature and decide whether the module is **normal, shaded, loosely connected, degraded, or has a
 faulty sensor**. The training data is generated from a single-diode PV model with physical fault models.
 
-> **Data disclaimer.** This is the **software-only phase** of the project. Every dataset, plot and
-> score in this repository comes from **simulation** (each row is tagged `source = simulated`).
-> Nothing here was measured on a physical solar panel, and the classifier has **not** been validated
-> on real hardware. The scores are an upper bound for what to expect on real sensor data.
-
 **Full project report (61 pages, DTU format):** [PDF](docs/report/project_report.pdf) ·
 [Word](docs/report/project_report.docx)
 
