@@ -1,0 +1,350 @@
+{
+  "data_source": "simulated",
+  "k": 5,
+  "clusterings": {
+    "pca_kmeans": {
+      "train_table": [
+        [
+          0,
+          320,
+          5305,
+          0,
+          1050
+        ],
+        [
+          0,
+          5133,
+          0,
+          0,
+          0
+        ],
+        [
+          11840,
+          1363,
+          3021,
+          5047,
+          4103
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          1756
+        ],
+        [
+          11279,
+          4456,
+          3602,
+          9353,
+          4372
+        ]
+      ],
+      "ari": 0.11733309851140918,
+      "nmi": 0.23390020292510164,
+      "majority": {
+        "cluster_class": [
+          "loose_connection",
+          "shading",
+          "normal",
+          "sensor_fault",
+          "normal"
+        ],
+        "f1_macro": 0.41402748990403077,
+        "accuracy": 0.5137916666666666,
+        "run_accuracy": 0.43,
+        "false_alarm_rate": 0.0,
+        "f1_per_class": {
+          "normal": 0.6059262387387387,
+          "shading": 0.6022979985174203,
+          "loose_connection": 0.5430438842203548,
+          "degradation": 0.0,
+          "sensor_fault": 0.31886932804364
+        }
+      },
+      "one_to_one": {
+        "cluster_class": [
+          "loose_connection",
+          "shading",
+          "normal",
+          "sensor_fault",
+          "degradation"
+        ],
+        "f1_macro": 0.4640017008613503,
+        "accuracy": 0.455625,
+        "run_accuracy": 0.415,
+        "false_alarm_rate": 0.47334185155070274,
+        "f1_per_class": {
+          "normal": 0.5031348832047938,
+          "shading": 0.6022979985174203,
+          "loose_connection": 0.5430438842203548,
+          "degradation": 0.35266241032054235,
+          "sensor_fault": 0.31886932804364
+        }
+      }
+    },
+    "kmeans": {
+      "train_table": [
+        [
+          0,
+          326,
+          5331,
+          0,
+          1054
+        ],
+        [
+          11285,
+          4446,
+          3588,
+          9352,
+          4352
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          1755
+        ],
+        [
+          11834,
+          1367,
+          3009,
+          5048,
+          4120
+        ],
+        [
+          0,
+          5133,
+          0,
+          0,
+          0
+        ]
+      ],
+      "ari": 0.11757292780906872,
+      "nmi": 0.23401634733032856,
+      "majority": {
+        "cluster_class": [
+          "loose_connection",
+          "normal",
+          "sensor_fault",
+          "normal",
+          "shading"
+        ],
+        "f1_macro": 0.41431799657925106,
+        "accuracy": 0.5140416666666666,
+        "run_accuracy": 0.43,
+        "false_alarm_rate": 0.0,
+        "f1_per_class": {
+          "normal": 0.6060968741199662,
+          "shading": 0.6022979985174203,
+          "loose_connection": 0.5447427293064877,
+          "degradation": 0.0,
+          "sensor_fault": 0.31845238095238093
+        }
+      },
+      "one_to_one": {
+        "cluster_class": [
+          "loose_connection",
+          "degradation",
+          "sensor_fault",
+          "normal",
+          "shading"
+        ],
+        "f1_macro": 0.46426422478588236,
+        "accuracy": 0.4558333333333333,
+        "run_accuracy": 0.415,
+        "false_alarm_rate": 0.47334185155070274,
+        "f1_per_class": {
+          "normal": 0.5029953405813179,
+          "shading": 0.6022979985174203,
+          "loose_connection": 0.5447427293064877,
+          "degradation": 0.352832674571805,
+          "sensor_fault": 0.31845238095238093
+        }
+      }
+    }
+  },
+  "sweep": [
+    {
+      "k": 2,
+      "silhouette": 0.5503194872926322,
+      "f1_macro": 0.19887482012828228
+    },
+    {
+      "k": 3,
+      "silhouette": 0.4536113673957806,
+      "f1_macro": 0.329328099421481
+    },
+    {
+      "k": 4,
+      "silhouette": 0.4256825506328334,
+      "f1_macro": 0.4181917971852321
+    },
+    {
+      "k": 5,
+      "silhouette": 0.18931774056067044,
+      "f1_macro": 0.41402748990403077
+    },
+    {
+      "k": 6,
+      "silhouette": 0.20149906948034085,
+      "f1_macro": 0.44857117539202546
+    },
+    {
+      "k": 8,
+      "silhouette": 0.20769609432280736,
+      "f1_macro": 0.5200576678804176
+    },
+    {
+      "k": 10,
+      "silhouette": 0.2204770419219017,
+      "f1_macro": 0.5235102686220802
+    },
+    {
+      "k": 15,
+      "silhouette": 0.1837094670273715,
+      "f1_macro": 0.6469282463757079
+    },
+    {
+      "k": 20,
+      "silhouette": 0.18308626866061087,
+      "f1_macro": 0.6319882608869052
+    },
+    {
+      "k": 30,
+      "silhouette": 0.18004815558426848,
+      "f1_macro": 0.6574899495619022
+    }
+  ],
+  "pca": {
+    "components": 13,
+    "explained": [
+      0.24143544321030871,
+      0.1518331113177399,
+      0.11763621299803591,
+      0.11235001101286954,
+      0.06797961183309516,
+      0.05667910283842263,
+      0.04664359250492201,
+      0.03892982824743051,
+      0.03271493377758317,
+      0.025723996782891348,
+      0.024002002235895607,
+      0.019046323070789028,
+      0.015616540489225825
+    ],
+    "top_features": [
+      [
+        "power_ratio",
+        "power_ratio_roll_mean",
+        "power_ratio_mean30",
+        "i_per_g",
+        "i_ratio"
+      ],
+      [
+        "current_roll_std",
+        "i_per_g_roll_std",
+        "power_ratio_roll_std",
+        "power_ratio_std30",
+        "i_ratio_min10"
+      ]
+    ]
+  },
+  "trained_models": {
+    "logistic_regression": {
+      "f1_macro": 0.8663479712484318,
+      "accuracy": 0.8729583333333333,
+      "run_accuracy": 0.91,
+      "false_alarm_rate": 0.07341154605645255,
+      "f1_per_class": {
+        "normal": 0.8823139033292777,
+        "shading": 0.9181533433201688,
+        "loose_connection": 0.9025482625482626,
+        "degradation": 0.9130901287553648,
+        "sensor_fault": 0.7156342182890856
+      },
+      "ari": 0.7104972275199773,
+      "nmi": 0.6817352620052491
+    },
+    "random_forest": {
+      "f1_macro": 0.9597971954775433,
+      "accuracy": 0.964,
+      "run_accuracy": 0.985,
+      "false_alarm_rate": 0.008711813218724591,
+      "f1_per_class": {
+        "normal": 0.9792873945722647,
+        "shading": 0.9832669322709163,
+        "loose_connection": 0.9093741149815916,
+        "degradation": 0.9564561327872386,
+        "sensor_fault": 0.9706014027757052
+      },
+      "ari": 0.9218216668724893,
+      "nmi": 0.8950140491361973
+    },
+    "xgboost": {
+      "f1_macro": 0.9625239167053449,
+      "accuracy": 0.9665416666666666,
+      "run_accuracy": 0.985,
+      "false_alarm_rate": 0.006969450574979673,
+      "f1_per_class": {
+        "normal": 0.981064952949277,
+        "shading": 0.9878081102570898,
+        "loose_connection": 0.9129137661599659,
+        "degradation": 0.9585481099656358,
+        "sensor_fault": 0.9722846441947566
+      },
+      "ari": 0.9274546846822823,
+      "nmi": 0.9006466204454858
+    },
+    "cnn1d": {
+      "f1_macro": 0.9328129830847935,
+      "accuracy": 0.940625,
+      "run_accuracy": 0.965,
+      "false_alarm_rate": 0.033569520269485426,
+      "f1_per_class": {
+        "normal": 0.9617941159470551,
+        "shading": 0.9496477954604748,
+        "loose_connection": 0.89025069637883,
+        "degradation": 0.9575149444918872,
+        "sensor_fault": 0.9048573631457208
+      },
+      "ari": 0.871849825595006,
+      "nmi": 0.8332395665668517
+    }
+  },
+  "f1_ci95": {
+    "pca_kmeans_majority": [
+      0.36171078731648293,
+      0.46008013794493113
+    ],
+    "pca_kmeans_one_to_one": [
+      0.40715959660541834,
+      0.514506792542488
+    ],
+    "kmeans_majority": [
+      0.3620932439871878,
+      0.4604770294230681
+    ],
+    "kmeans_one_to_one": [
+      0.4075837993049195,
+      0.5146637064249693
+    ],
+    "logistic_regression": [
+      0.8325626511986142,
+      0.8935831453198332
+    ],
+    "random_forest": [
+      0.9369932133497815,
+      0.9782596348159602
+    ],
+    "xgboost": [
+      0.9411690712816553,
+      0.9796923160032794
+    ],
+    "cnn1d": [
+      0.9024869034827592,
+      0.956848682726928
+    ]
+  }
+}

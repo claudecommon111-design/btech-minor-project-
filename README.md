@@ -99,7 +99,7 @@ and JSON files (`docs/interfaces.md`).
 | NumPy, SciPy, Pandas | Numerical model, root finding, data handling |
 | scikit-learn, XGBoost, Joblib | Classifiers, tuning, model files |
 | Matplotlib | Report figures |
-| pytest | 60 automated tests |
+| pytest | 62 automated tests |
 | Jupyter / Google Colab | Notebook walkthrough |
 
 No cloud services, databases or containers are needed. Everything runs offline on a laptop.
@@ -405,6 +405,10 @@ XGBoost and Random Forest are tied; the 1D-CNN is slightly behind. These scores 
 test set from Phase 7, so they are not directly comparable with it. Dataset changes, error analysis
 and like-for-like comparisons with v1: [`docs/model_comparison_v2.md`](docs/model_comparison_v2.md).
 
+**Without labels:** PCA + K-Means with five clusters reaches 0.41 to 0.46 macro F1 on the same test runs. It
+isolates heavy shading, most low-reading irradiance sensors and under half of the loose connections, but splits the rest by
+sunlight instead of by fault: [`docs/clustering_v2.md`](docs/clustering_v2.md).
+
 ---
 
 ## Limitations
@@ -440,7 +444,7 @@ source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 pip install -e .
 
-pytest                                       # 60 tests
+pytest                                       # 62 tests
 python scripts/run_stage2.py                 # Phase 3: PV model curves and table
 python -m pvfd.datagen.generate_dataset      # Phase 4: regenerate the dataset (seed 42)
 python scripts/run_fault_classification.py   # Phases 6-7: train, tune, evaluate (~8 min on 4 cores)
@@ -450,6 +454,7 @@ python scripts/run_fault_classification.py --no-tune   # faster, default hyperpa
 pip install torch --index-url https://download.pytorch.org/whl/cpu   # CPU build, for the 1D-CNN
 python -m pvfd.datagen.generate_dataset --version v2
 python scripts/compare_models.py             # ~28 min on 4 cores
+python scripts/cluster_analysis.py           # PCA + K-Means, under a minute
 ```
 
 **Google Colab:** open [`notebooks/fault_classification.ipynb`](notebooks/fault_classification.ipynb)
@@ -465,7 +470,8 @@ config/pv_params.json              PV module datasheet parameters
 python/pvfd/pv/                    single-diode model, parameter extraction, MPP search
 python/pvfd/datagen/               weather scenarios, fault models, dataset generator
 python/pvfd/ml/                    feature engineering, grouped training/tuning, 1D-CNN, evaluation
-scripts/                           run_stage2.py, run_fault_classification.py, compare_models.py, check_env.py
+scripts/                           run_stage2.py, run_fault_classification.py, compare_models.py, cluster_analysis.py,
+                                   check_env.py
 notebooks/                         Colab-ready classifier walkthrough
 data/synthetic/                    pv_fault_dataset.csv, run_metadata.csv, and their _v2 versions
 reports/figures/                   I-V/P-V curves, confusion matrices, feature importance
@@ -473,5 +479,5 @@ reports/metrics/                   JSON/CSV/Markdown results
 models/                            model metadata (*.json); *.joblib rebuilt by the script
 docs/                              PV model, fault models, metrics and features, interfaces, assumptions
 docs/report/                       full project report (PDF and Word)
-tests/                             pytest suite (60 tests)
+tests/                             pytest suite (62 tests)
 ```
