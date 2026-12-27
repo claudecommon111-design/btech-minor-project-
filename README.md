@@ -6,7 +6,7 @@ Machine-learning models read a PV module's voltage, current, irradiance and temp
 whether the module is **normal, shaded, loosely connected, degraded, or has a
 faulty sensor**. The training data is generated from a single-diode PV model with physical fault models.
 
-**Full project report (63 pages, DTU format):** [PDF](docs/report/project_report.pdf) ·
+**Full project report (48 pages, DTU format):** [PDF](docs/report/project_report.pdf) ·
 [Word](docs/report/project_report.docx)
 
 ## Results at a glance
