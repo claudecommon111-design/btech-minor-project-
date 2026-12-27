@@ -21,10 +21,11 @@ faulty sensor**. The training data is generated from a single-diode PV model wit
 6. [Phase 5: Feature engineering](#phase-5-feature-engineering)
 7. [Phase 6: Training Random Forest and XGBoost](#phase-6-training-random-forest-and-xgboost)
 8. [Phase 7: Results](#phase-7-results)
-9. [Limitations](#limitations)
-10. [Roadmap: what comes next](#roadmap-what-comes-next)
-11. [How to run](#how-to-run)
-12. [Repository structure](#repository-structure)
+9. [Phase 8: Dataset v2 and model comparison](#phase-8-dataset-v2-and-model-comparison)
+10. [Limitations](#limitations)
+11. [Roadmap: what comes next](#roadmap-what-comes-next)
+12. [How to run](#how-to-run)
+13. [Repository structure](#repository-structure)
 
 ---
 
@@ -56,6 +57,7 @@ condition into five classes:
 | 5 | Feature engineering (19 input features) | Done, tested |
 | 6 | Random Forest and XGBoost training with tuning | Done, tested |
 | 7 | Evaluation: accuracy, F1, confusion matrices, feature importance | Done |
+| 8 | Dataset v2 (96,000 rows, mid-run faults) and comparison with a 1D-CNN | Done, tested |
 | - | Streamlit monitoring dashboard; validation on measured data | Planned |
 
 ---
@@ -97,7 +99,7 @@ and JSON files (`docs/interfaces.md`).
 | NumPy, SciPy, Pandas | Numerical model, root finding, data handling |
 | scikit-learn, XGBoost, Joblib | Classifiers, tuning, model files |
 | Matplotlib | Report figures |
-| pytest | 49 automated tests |
+| pytest | 60 automated tests |
 | Jupyter / Google Colab | Notebook walkthrough |
 
 No cloud services, databases or containers are needed. Everything runs offline on a laptop.
@@ -383,14 +385,36 @@ More detail: [`docs/metrics_and_features.md`](docs/metrics_and_features.md) and
 
 ---
 
+## Phase 8: Dataset v2 and model comparison
+
+Phases 4 to 7 describe the first dataset (v1). **Dataset v2** keeps the same PV model, classes and
+columns, and adds faults that start mid-run, milder faults, two more weather types and twice as many
+runs (800 runs, 96,000 rows). Four models are compared on the same 200 held-out runs, one prediction
+per minute, on simulated data:
+
+| Model | Test macro F1 | 95 % interval | Accuracy per minute | Accuracy per run |
+| --- | --- | --- | --- | --- |
+| Logistic regression (baseline) | 0.866 | 0.833 to 0.894 | 87.3 % | 91.0 % |
+| Random Forest | 0.960 | 0.937 to 0.978 | 96.4 % | 98.5 % |
+| **XGBoost** | **0.963** | 0.941 to 0.980 | **96.7 %** | **98.5 %** |
+| 1D-CNN | 0.933 | 0.902 to 0.957 | 94.1 % | 96.5 % |
+
+![Model comparison](reports/figures/v2/model_comparison.png)
+
+XGBoost and Random Forest are tied; the 1D-CNN is slightly behind. These scores are on a different
+test set from Phase 7, so they are not directly comparable with it. Dataset changes, error analysis
+and like-for-like comparisons with v1: [`docs/model_comparison_v2.md`](docs/model_comparison_v2.md).
+
+---
+
 ## Limitations
 
 - **Simulated data only.** Real panels have effects that are not modelled: partial soiling,
-  irradiance-sensor time lag, ADC quantisation, combined faults and gradual fault onset. Expect lower
+  irradiance-sensor time lag, ADC quantisation and combined faults. Expect lower
   scores on real data.
 - **Fault severities** are drawn from fixed ranges (`docs/fault_models.md`). Very mild faults (under
   5 % loss) are harder than this dataset suggests.
-- **One fault per episode**, constant for 2 hours; no fault start or end inside an episode.
+- **One fault per episode.** In v1 it is constant for 2 hours; in v2 it can start mid-run but does not end.
 - **Ideal MPP operation assumed:** tracking oscillation around the MPP is not included.
 - **Placeholder module:** generic 20 W panel values until the real panel's datasheet is used.
 
@@ -398,7 +422,7 @@ More detail: [`docs/metrics_and_features.md`](docs/metrics_and_features.md) and
 
 | Next phase | Work |
 | --- | --- |
-| Harder data | Combined faults, fault onset inside an episode, milder severities, soiling |
+| Harder data | Combined faults, soiling |
 | Dashboard | Streamlit + Plotly: I-V/P-V curves, dataset explorer, live fault prediction |
 | Hardware (later) | ESP32 + INA219/BH1750/DHT22 data in the same CSV schema with `source = measured`, to test the simulated-data models on real readings (proposed set-up below, not built yet) |
 
@@ -416,11 +440,16 @@ source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 pip install -e .
 
-pytest                                       # 49 tests
+pytest                                       # 60 tests
 python scripts/run_stage2.py                 # Phase 3: PV model curves and table
 python -m pvfd.datagen.generate_dataset      # Phase 4: regenerate the dataset (seed 42)
 python scripts/run_fault_classification.py   # Phases 6-7: train, tune, evaluate (~8 min on 4 cores)
 python scripts/run_fault_classification.py --no-tune   # faster, default hyperparameters
+
+# Phase 8: dataset v2 and the four-model comparison
+pip install torch --index-url https://download.pytorch.org/whl/cpu   # CPU build, for the 1D-CNN
+python -m pvfd.datagen.generate_dataset --version v2
+python scripts/compare_models.py             # ~28 min on 4 cores
 ```
 
 **Google Colab:** open [`notebooks/fault_classification.ipynb`](notebooks/fault_classification.ipynb)
@@ -435,14 +464,14 @@ the training script rebuilds them. Their settings and scores are in `models/*.js
 config/pv_params.json              PV module datasheet parameters
 python/pvfd/pv/                    single-diode model, parameter extraction, MPP search
 python/pvfd/datagen/               weather scenarios, fault models, dataset generator
-python/pvfd/ml/                    feature engineering, grouped training/tuning, evaluation
-scripts/                           run_stage2.py, run_fault_classification.py, check_env.py
+python/pvfd/ml/                    feature engineering, grouped training/tuning, 1D-CNN, evaluation
+scripts/                           run_stage2.py, run_fault_classification.py, compare_models.py, check_env.py
 notebooks/                         Colab-ready classifier walkthrough
-data/synthetic/                    pv_fault_dataset.csv, run_metadata.csv
+data/synthetic/                    pv_fault_dataset.csv, run_metadata.csv, and their _v2 versions
 reports/figures/                   I-V/P-V curves, confusion matrices, feature importance
 reports/metrics/                   JSON/CSV/Markdown results
 models/                            model metadata (*.json); *.joblib rebuilt by the script
 docs/                              PV model, fault models, metrics and features, interfaces, assumptions
 docs/report/                       full project report (PDF and Word)
-tests/                             pytest suite (49 tests)
+tests/                             pytest suite (60 tests)
 ```

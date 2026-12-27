@@ -3,7 +3,8 @@
 An *episode* is one continuous 2-hour window sampled once per minute. Three
 weather types are used so that every fault class is seen under steady sun,
 passing clouds and a morning ramp; otherwise a classifier could learn the
-weather instead of the fault.
+weather instead of the fault. Dataset v2 adds an afternoon decline and an
+overcast sky.
 
 All values are simulated. Units: irradiance W/m^2 (plane of array), ambient
 temperature degC.
@@ -12,14 +13,15 @@ from __future__ import annotations
 
 import numpy as np
 
-WEATHER_TYPES = ("clear", "cloudy", "ramp")
+WEATHER_TYPES = ("clear", "cloudy", "ramp")                      # dataset v1
+WEATHER_TYPES_V2 = WEATHER_TYPES + ("afternoon", "overcast")     # dataset v2
 G_MIN, G_MAX = 50.0, 1200.0
 
 
 def irradiance_profile(n: int, kind: str, rng: np.random.Generator) -> np.ndarray:
     """True plane-of-array irradiance for one episode (W/m^2)."""
-    if kind not in WEATHER_TYPES:
-        raise ValueError(f"unknown weather type '{kind}', expected one of {WEATHER_TYPES}")
+    if kind not in WEATHER_TYPES_V2:
+        raise ValueError(f"unknown weather type '{kind}', expected one of {WEATHER_TYPES_V2}")
     t = np.linspace(0.0, 1.0, n)
     peak = rng.uniform(450.0, 1050.0)
     if kind == "clear":
@@ -31,8 +33,14 @@ def irradiance_profile(n: int, kind: str, rng: np.random.Generator) -> np.ndarra
         dark = rng.random(n) < 0.08
         g = peak * (1.0 - cut * dark)
         g = np.convolve(np.pad(g, (4, 0), mode="edge"), np.ones(5) / 5, mode="valid")
-    else:
+    elif kind == "ramp":
         g = np.linspace(rng.uniform(200.0, 500.0), peak, n)
+    elif kind == "afternoon":
+        g = np.linspace(peak, rng.uniform(200.0, 500.0), n)
+    else:
+        # Overcast: mostly diffuse light, low level with slow (tens of minutes) drift.
+        swing = 0.2 * np.sin(2 * np.pi * (rng.uniform(1.0, 3.0) * t + rng.uniform()))
+        g = rng.uniform(180.0, 400.0) * (1.0 + swing)
     return np.clip(g + rng.normal(0.0, 8.0, n), G_MIN, G_MAX)
 
 
