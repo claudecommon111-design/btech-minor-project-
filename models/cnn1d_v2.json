@@ -1,0 +1,31 @@
+{
+  "classes": [
+    "normal",
+    "shading",
+    "loose_connection",
+    "degradation",
+    "sensor_fault"
+  ],
+  "data_sha256_16": "65946884cd47bf58",
+  "data_source": "simulated",
+  "params": {
+    "filters": 32,
+    "epochs": 16
+  },
+  "test_f1_macro": 0.9328129830847935,
+  "channels": [
+    "voltage",
+    "current",
+    "power",
+    "irradiance",
+    "temperature",
+    "expected_power",
+    "power_ratio",
+    "v_ratio",
+    "i_ratio",
+    "i_per_g",
+    "dI_dt",
+    "dV_dt",
+    "dG_dt"
+  ]
+}

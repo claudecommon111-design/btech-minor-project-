@@ -2,12 +2,33 @@
 
 B.Tech Electrical Engineering project, Delhi Technological University (DTU), AY 2026-27.
 
-A Random Forest and an XGBoost classifier read a PV module's voltage, current, irradiance and
-temperature and decide whether the module is **normal, shaded, loosely connected, degraded, or has a
+Machine-learning models read a PV module's voltage, current, irradiance and temperature and decide
+whether the module is **normal, shaded, loosely connected, degraded, or has a
 faulty sensor**. The training data is generated from a single-diode PV model with physical fault models.
 
-**Full project report (61 pages, DTU format):** [PDF](docs/report/project_report.pdf) ·
+**Full project report (63 pages, DTU format):** [PDF](docs/report/project_report.pdf) ·
 [Word](docs/report/project_report.docx)
+
+## Results at a glance
+
+Scores on the same 200 unseen simulated two-hour runs, one prediction per minute:
+
+| Model | Macro F1 | Accuracy per minute | Accuracy per run |
+| --- | --- | --- | --- |
+| **XGBoost (final model)** | **0.963** | **96.7 %** | **98.5 %** |
+| Random Forest | 0.960 | 96.4 % | 98.5 % |
+| 1D-CNN | 0.933 | 94.1 % | 96.5 % |
+| Logistic regression (baseline) | 0.866 | 87.3 % | 91.0 % |
+| PCA + K-Means (no labels) | 0.41 to 0.46 | 46 to 51 % | 42 to 43 % |
+
+- All 67 test faults that start partway through a run are detected, with a median delay of 3 minutes.
+- Going from the 5 raw readings to all 32 features raises accuracy by about 21 points.
+- The hardest case left is degradation with only 3 to 6 % current loss.
+
+![Model comparison](reports/figures/v2/model_comparison.png)
+
+Phases 4 to 7 below describe the first version (dataset v1, 19 features); [Phase 8](#phase-8-dataset-v2-and-model-comparison)
+describes the final version (dataset v2, 32 features).
 
 ---
 
@@ -21,10 +42,11 @@ faulty sensor**. The training data is generated from a single-diode PV model wit
 6. [Phase 5: Feature engineering](#phase-5-feature-engineering)
 7. [Phase 6: Training Random Forest and XGBoost](#phase-6-training-random-forest-and-xgboost)
 8. [Phase 7: Results](#phase-7-results)
-9. [Limitations](#limitations)
-10. [Roadmap: what comes next](#roadmap-what-comes-next)
-11. [How to run](#how-to-run)
-12. [Repository structure](#repository-structure)
+9. [Phase 8: Dataset v2 and model comparison](#phase-8-dataset-v2-and-model-comparison)
+10. [Limitations](#limitations)
+11. [Roadmap: what comes next](#roadmap-what-comes-next)
+12. [How to run](#how-to-run)
+13. [Repository structure](#repository-structure)
 
 ---
 
@@ -52,10 +74,11 @@ condition into five classes:
 | 1 | Requirements and architecture | Done |
 | 2 | Development environment and repository | Done |
 | 3 | Single-diode PV model, I-V and P-V curves, MPP | Done, tested |
-| 4 | Simulated five-class fault dataset (48,000 rows) | Done, tested |
+| 4 | First simulated five-class fault dataset, v1 (48,000 rows) | Done, tested |
 | 5 | Feature engineering (19 input features) | Done, tested |
 | 6 | Random Forest and XGBoost training with tuning | Done, tested |
 | 7 | Evaluation: accuracy, F1, confusion matrices, feature importance | Done |
+| 8 | Dataset v2 (96,000 rows, mid-run faults), four-model comparison, PCA + K-Means | Done, tested |
 | - | Streamlit monitoring dashboard; validation on measured data | Planned |
 
 ---
@@ -75,11 +98,11 @@ weather scenarios (G, Ta)  ──►  healthy operating point  ◄──┘
                                        │
                           fault model (5 classes) + sensor noise
                                        │
-                         data/synthetic/pv_fault_dataset.csv
+                         data/synthetic/pv_fault_dataset(_v2).csv
                                        │
-                     feature engineering (19 features, causal)
+                     feature engineering (32 features, causal)
                                        │
-          episode-grouped split  ──►  Random Forest / XGBoost  ──►  metrics, figures, models
+          episode-grouped split  ──►  RF / XGBoost / 1D-CNN  ──►  metrics, figures, models
 ```
 
 ![System architecture](reports/figures/report/system_architecture.png)
@@ -95,9 +118,10 @@ and JSON files (`docs/interfaces.md`).
 | --- | --- |
 | Python 3.11+ | All code |
 | NumPy, SciPy, Pandas | Numerical model, root finding, data handling |
-| scikit-learn, XGBoost, Joblib | Classifiers, tuning, model files |
+| scikit-learn, XGBoost, Joblib | Classifiers, clustering, tuning, model files |
+| PyTorch (CPU) | 1D-CNN |
 | Matplotlib | Report figures |
-| pytest | 49 automated tests |
+| pytest | 62 automated tests |
 | Jupyter / Google Colab | Notebook walkthrough |
 
 No cloud services, databases or containers are needed. Everything runs offline on a laptop.
@@ -383,14 +407,57 @@ More detail: [`docs/metrics_and_features.md`](docs/metrics_and_features.md) and
 
 ---
 
+## Phase 8: Dataset v2 and model comparison
+
+**Dataset v2** keeps the PV model, five classes, fault equations and columns of v1, and changes:
+
+| Item | v1 | v2 |
+| --- | --- | --- |
+| Size | 400 runs, 48,000 rows | 800 runs, 96,000 rows |
+| Weather | clear, cloudy, morning ramp | also afternoon decline and overcast |
+| Start of the fault | always at minute 0 | half of the shading, loose-connection and sensor-fault runs start healthy |
+| Fault strength | as in Phase 4 | milder faults included (for example degradation from 3 % instead of 5 %) |
+
+![Faults that start mid-run](reports/figures/v2/mid_run_faults.png)
+
+**Features:** 13 new ones on top of the 19 of Phase 5, for spikes, the step when a fault starts and
+30-minute trends. Accuracy with 5, 19 and 32 features: XGBoost 74.8 %, 91.8 %, 96.7 %; Random Forest 75.5 %,
+90.7 %, 96.4 %.
+
+**Models:** Random Forest and XGBoost retrained, a 1D-CNN that reads the last 30 minutes of 13 signals, and a
+logistic regression baseline. All are tuned on the same folds of 600 training runs and tested on the same
+200 runs. The score table is [at the top](#results-at-a-glance).
+
+![1D-CNN](reports/figures/report/cnn_diagram.png)
+
+| XGBoost | 1D-CNN |
+| --- | --- |
+| ![](reports/figures/v2/cm_xgboost.png) | ![](reports/figures/v2/cm_cnn1d.png) |
+
+- XGBoost and Random Forest are tied (difference 0.003, 95 % interval −0.001 to +0.007).
+- The 1D-CNN is slightly behind. Its main weakness is an irradiance sensor that reads high, which it mistakes
+  for shading.
+- These scores use a different test set from Phase 7. On the *same* v1 test runs, the new features and
+  settings raise Random Forest from 0.891 to 0.968.
+
+**Without labels:** PCA + K-Means with five clusters isolates heavy shading, most low-reading irradiance
+sensors and under half of the loose connections, but splits the rest by sunlight instead of by fault.
+
+![Cluster contents](reports/figures/v2/cluster_contents.png)
+
+Details: [model comparison](docs/model_comparison_v2.md) · [clustering](docs/clustering_v2.md) ·
+[full tables](reports/metrics/model_comparison_v2.md)
+
+---
+
 ## Limitations
 
 - **Simulated data only.** Real panels have effects that are not modelled: partial soiling,
-  irradiance-sensor time lag, ADC quantisation, combined faults and gradual fault onset. Expect lower
+  irradiance-sensor time lag, ADC quantisation and combined faults. Expect lower
   scores on real data.
-- **Fault severities** are drawn from fixed ranges (`docs/fault_models.md`). Very mild faults (under
+- **Fault severities** are drawn from fixed ranges (`docs/fault_models.md`). In v1, very mild faults (under
   5 % loss) are harder than this dataset suggests.
-- **One fault per episode**, constant for 2 hours; no fault start or end inside an episode.
+- **One fault per episode.** In v1 it is constant for 2 hours; in v2 it can start mid-run but does not end.
 - **Ideal MPP operation assumed:** tracking oscillation around the MPP is not included.
 - **Placeholder module:** generic 20 W panel values until the real panel's datasheet is used.
 
@@ -398,7 +465,7 @@ More detail: [`docs/metrics_and_features.md`](docs/metrics_and_features.md) and
 
 | Next phase | Work |
 | --- | --- |
-| Harder data | Combined faults, fault onset inside an episode, milder severities, soiling |
+| Harder data | Combined faults, soiling |
 | Dashboard | Streamlit + Plotly: I-V/P-V curves, dataset explorer, live fault prediction |
 | Hardware (later) | ESP32 + INA219/BH1750/DHT22 data in the same CSV schema with `source = measured`, to test the simulated-data models on real readings (proposed set-up below, not built yet) |
 
@@ -416,11 +483,18 @@ source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 pip install -e .
 
-pytest                                       # 49 tests
+pytest                                       # 62 tests
 python scripts/run_stage2.py                 # Phase 3: PV model curves and table
 python -m pvfd.datagen.generate_dataset      # Phase 4: regenerate the dataset (seed 42)
 python scripts/run_fault_classification.py   # Phases 6-7: train, tune, evaluate (~8 min on 4 cores)
 python scripts/run_fault_classification.py --no-tune   # faster, default hyperparameters
+
+# Phase 8: dataset v2 and the four-model comparison
+pip install torch --index-url https://download.pytorch.org/whl/cpu   # CPU build, for the 1D-CNN
+python -m pvfd.datagen.generate_dataset --version v2
+python scripts/compare_models.py             # ~28 min on 4 cores
+python scripts/cluster_analysis.py           # PCA + K-Means, under a minute
+python scripts/feature_ablation.py           # 5, 19 and 32 features, ~2 min
 ```
 
 **Google Colab:** open [`notebooks/fault_classification.ipynb`](notebooks/fault_classification.ipynb)
@@ -435,14 +509,16 @@ the training script rebuilds them. Their settings and scores are in `models/*.js
 config/pv_params.json              PV module datasheet parameters
 python/pvfd/pv/                    single-diode model, parameter extraction, MPP search
 python/pvfd/datagen/               weather scenarios, fault models, dataset generator
-python/pvfd/ml/                    feature engineering, grouped training/tuning, evaluation
-scripts/                           run_stage2.py, run_fault_classification.py, check_env.py
+python/pvfd/ml/                    feature engineering, grouped training/tuning, 1D-CNN, evaluation
+scripts/                           run_stage2.py, run_fault_classification.py, compare_models.py, cluster_analysis.py,
+                                   feature_ablation.py,
+                                   check_env.py
 notebooks/                         Colab-ready classifier walkthrough
-data/synthetic/                    pv_fault_dataset.csv, run_metadata.csv
+data/synthetic/                    pv_fault_dataset.csv, run_metadata.csv, and their _v2 versions
 reports/figures/                   I-V/P-V curves, confusion matrices, feature importance
 reports/metrics/                   JSON/CSV/Markdown results
 models/                            model metadata (*.json); *.joblib rebuilt by the script
 docs/                              PV model, fault models, metrics and features, interfaces, assumptions
 docs/report/                       full project report (PDF and Word)
-tests/                             pytest suite (49 tests)
+tests/                             pytest suite (62 tests)
 ```

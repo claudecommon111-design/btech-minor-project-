@@ -11,3 +11,5 @@ streamlit>=1.32
 jupyter>=1.0
 pytest>=8.0
 tabulate>=0.9
+# Only for the 1D-CNN (scripts/compare_models.py). Install the CPU build separately, it is much smaller:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu

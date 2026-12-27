@@ -9,8 +9,11 @@ __pycache__/
 data/synthetic/*
 !data/synthetic/pv_fault_dataset.csv
 !data/synthetic/run_metadata.csv
+!data/synthetic/pv_fault_dataset_v2.csv
+!data/synthetic/run_metadata_v2.csv
 models/*
 !models/*.json
+!models/cnn1d_v2.pt
 !data/**/.gitkeep
 !models/.gitkeep
 

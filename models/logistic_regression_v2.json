@@ -1,0 +1,49 @@
+{
+  "classes": [
+    "normal",
+    "shading",
+    "loose_connection",
+    "degradation",
+    "sensor_fault"
+  ],
+  "data_sha256_16": "65946884cd47bf58",
+  "data_source": "simulated",
+  "params": {
+    "logisticregression__C": 10.0
+  },
+  "test_f1_macro": 0.8663479712484318,
+  "features": [
+    "voltage",
+    "current",
+    "power",
+    "irradiance",
+    "temperature",
+    "expected_power",
+    "power_ratio",
+    "v_ratio",
+    "i_ratio",
+    "i_per_g",
+    "power_ratio_roll_mean",
+    "power_ratio_roll_std",
+    "current_roll_std",
+    "voltage_roll_std",
+    "i_per_g_roll_std",
+    "dI_dt",
+    "dV_dt",
+    "dG_dt",
+    "G_roll_std",
+    "i_ratio_max10",
+    "i_ratio_min10",
+    "i_ratio_max30",
+    "i_ratio_min30",
+    "i_gap30",
+    "G_gap30",
+    "v_ratio_gap30",
+    "power_ratio_mean30",
+    "power_ratio_std30",
+    "v_ratio_mean30",
+    "v_ratio_std30",
+    "i_ratio_mean30",
+    "G_std30"
+  ]
+}
