@@ -43,10 +43,11 @@ describes the final version (dataset v2, 32 features).
 7. [Phase 6: Training Random Forest and XGBoost](#phase-6-training-random-forest-and-xgboost)
 8. [Phase 7: Results](#phase-7-results)
 9. [Phase 8: Dataset v2 and model comparison](#phase-8-dataset-v2-and-model-comparison)
-10. [Limitations](#limitations)
-11. [Roadmap: what comes next](#roadmap-what-comes-next)
-12. [How to run](#how-to-run)
-13. [Repository structure](#repository-structure)
+10. [Phase 9: MATLAB simulation](#phase-9-matlab-simulation)
+11. [Limitations](#limitations)
+12. [Roadmap: what comes next](#roadmap-what-comes-next)
+13. [How to run](#how-to-run)
+14. [Repository structure](#repository-structure)
 
 ---
 
@@ -79,6 +80,7 @@ condition into five classes:
 | 6 | Random Forest and XGBoost training with tuning | Done, tested |
 | 7 | Evaluation: accuracy, F1, confusion matrices, feature importance | Done |
 | 8 | Dataset v2 (96,000 rows, mid-run faults), four-model comparison, PCA + K-Means | Done, tested |
+| 9 | MATLAB simulation of the panel and its faults, checked against dataset v2 | Tested in GNU Octave; MATLAB R2021a and Simulink run pending |
 | - | Streamlit monitoring dashboard; validation on measured data | Planned |
 
 ---
@@ -450,6 +452,22 @@ Details: [model comparison](docs/model_comparison_v2.md) · [clustering](docs/cl
 
 ---
 
+## Phase 9: MATLAB simulation
+
+`matlab/` simulates the same panel and the same five conditions in MATLAB, and builds a Simulink version.
+
+- **Same results as the dataset:** replaying the random numbers of all 800 runs of dataset v2 reproduces every
+  row (largest difference 3 × 10⁻⁷).
+- **Physics check:** the dataset's shading, degradation and steady contact-resistance equations are within 3 % of a
+  circuit with bypass diodes. The voltage rise when a contact opens partly is about half of what the circuit gives.
+- Tested in GNU Octave so far. The Simulink model still has to be run.
+
+![Faults in the panel circuit](reports/figures/matlab/fault_curves.png)
+
+Theory, results and instructions: [`docs/matlab_simulation.md`](docs/matlab_simulation.md)
+
+---
+
 ## Limitations
 
 - **Simulated data only.** Real panels have effects that are not modelled: partial soiling,
@@ -466,6 +484,7 @@ Details: [model comparison](docs/model_comparison_v2.md) · [clustering](docs/cl
 | Next phase | Work |
 | --- | --- |
 | Harder data | Combined faults, soiling |
+| MPPT (later) | P&O, incremental conductance and ANN control with a boost converter |
 | Dashboard | Streamlit + Plotly: I-V/P-V curves, dataset explorer, live fault prediction |
 | Hardware (later) | ESP32 + INA219/BH1750/DHT22 data in the same CSV schema with `source = measured`, to test the simulated-data models on real readings (proposed set-up below, not built yet) |
 
@@ -497,6 +516,14 @@ python scripts/cluster_analysis.py           # PCA + K-Means, under a minute
 python scripts/feature_ablation.py           # 5, 19 and 32 features, ~2 min
 ```
 
+```matlab
+% Phase 9, in MATLAB with the current folder set to matlab/
+addpath tests simulink
+run_matlab_tests
+run_pv_simulation
+build_simulink_model          % needs Simulink
+```
+
 **Google Colab:** open [`notebooks/fault_classification.ipynb`](notebooks/fault_classification.ipynb)
 in Colab and choose Runtime > Run all. The first cell clones this repository and installs it.
 
@@ -513,6 +540,7 @@ python/pvfd/ml/                    feature engineering, grouped training/tuning,
 scripts/                           run_stage2.py, run_fault_classification.py, compare_models.py, cluster_analysis.py,
                                    feature_ablation.py,
                                    check_env.py
+matlab/                            panel and fault simulation in MATLAB, Simulink model builder, tests
 notebooks/                         Colab-ready classifier walkthrough
 data/synthetic/                    pv_fault_dataset.csv, run_metadata.csv, and their _v2 versions
 reports/figures/                   I-V/P-V curves, confusion matrices, feature importance

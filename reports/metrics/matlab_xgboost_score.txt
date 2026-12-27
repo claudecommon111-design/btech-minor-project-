@@ -1,0 +1,13 @@
+XGBoost trained on dataset v2 (Python), scored on 800 new runs simulated with the MATLAB code
+
+                  precision    recall  f1-score   support
+
+          normal      0.955     0.990     0.972     31681
+         shading      0.980     0.935     0.957     15125
+loose_connection      0.894     0.939     0.916     15027
+     degradation      0.979     0.926     0.951     19200
+    sensor_fault      0.924     0.913     0.919     14967
+
+        accuracy                          0.949     96000
+       macro avg      0.946     0.941     0.943     96000
+    weighted avg      0.949     0.949     0.949     96000

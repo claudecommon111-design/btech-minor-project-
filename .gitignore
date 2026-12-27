@@ -17,6 +17,12 @@ models/*
 !data/**/.gitkeep
 !models/.gitkeep
 
+# MATLAB / Simulink build files
+slprj/
+*.slxc
+*.autosave
+*.asv
+
 # OS / editor
 .DS_Store
 Thumbs.db
